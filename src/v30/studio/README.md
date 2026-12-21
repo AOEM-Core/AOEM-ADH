@@ -1,0 +1,40 @@
+# Studio 14.30
+
+Run registry.py to generate tongue.bin matching the local asset before starting the editor. This sidecar is required for the lingual correction. A missing or mismatched file leaves tongue geometry uncorrected. In Contact mode the solver refits its dental bounding boxes, evaluates inward travel at tongue vertices and edge midpoints, then propagates a bounded correction along mesh edges. It also checks clipped projected triangles of lower facial skin against both dental arches. This assumes the supported v4 crop and its scale. The oral solver is in the editor path. Baking Blender samples preserves discrete geometry only.
+
+Use the instructions below with a 14.29 reference and a fresh 14.30 output. For paired validation, both copies need contacts.raw and sweep.raw. Run quality.py OLD_APP NEW_APP for movement, normals and area checks. An orientation difference against an already folded reference face is distinct from a sign change across a candidate animation. The Blender copy includes Tongue, Teeth, Gums and Outer skin vertex groups. No source model is bundled.
+
+# Studio 14.29
+
+Contact adds localized non-adjacent exterior triangle separation after the existing globe, dental and lip projections. Broad phase is restricted to facial bounds in the 90-unit pupil coordinate frame. The narrow phase tests both face normals, edge products and coplanar boundary axes. Corrections taper to the extreme features. The oriented area projection resists foldovers relative to the incoming pose. The iteration count and per-step corrections are bounded. This is a discrete pose correction, with no continuous collision guarantee. The shared cache compares all local XYZ bytes. Geometry stays immutable in the cache. An unguarded project retains its stored settings.
+
+Run the executable with --candidate --protect to inspect the new solver on a local asset, or toggle Contact manually. Repeat registry.py to create tongue.bin for evaluation. Run --contacts --candidate --sweep on an isolated writable copy. This produces contacts.raw and sweep.raw. Each of 24 transitions has 11 samples from t=0 through t=1, including the return to rest. Use Blender background with --factory-startup --python-exit-code 9 -P check_contacts.py -- OLD_APP NEW_APP. The independent checker rebuilds faces from the original quad array and excludes pairs sharing vertex indices. Group masks are evaluated separately for teeth, gums and tongue. Shared anatomical boundaries can produce overlaps. Counts are not penetration depths. Use contact_copy.py -- NEW_APP OUTPUT.blend with Blender for a material-free inspection copy. Each shape key is a single protected sample. Interpolating baked keys does not rerun the live solver.
+
+# Studio 14.28
+
+Use only with matching licensed local assets. No models or personal observations are bundled. The joint solver uses the v24 camera conventions and a v4 crop with inter-pupil distance 90. Its ear and contact windows are specific to that coordinate system. Do not assume they generalize.
+
+1. Build a matching registry and copy the source views.json, regions.bin and candidate into an isolated app directory.
+2. Run coverage.py APP SOURCE_FIT GLR_FOLDER INITIAL_CSV to generate depth-filtered residuals. Inputs are local predicted uv and sigma arrays.
+3. Run joint.py SOURCE_FIT SOURCE_CHARACTER INITIAL_CSV NEW_STUDIO_FOLDER [step]. This writes fit.npz and app/Characters/candidate.ya14 to the new copy. Keep the source separate.
+4. Export from that copy with --review and --contacts --candidate. Repeat coverage.py on the new fit. Run holdout.py APP GLR_FOLDER BASELINE_FIT NEW_FIT INITIAL_CSV. It uses the 02 sheet with fixed yaw and estimates translation and scale from a disjoint quarter of the landmark IDs on the baseline.
+5. The optional --curve flag in the benchmark drives a mirrored upper eyelid path instead of the expression and view sweep. No physical input latency measurement is implied.
+
+# Studio 14.27
+
+Enable Handles. Select a signed curve in the group selector. Drag a knot to move the selection, Shift-drag for one knot, Ctrl-click to change membership, Whole to restore the chain. Smooth filters existing offsets within the selected patch with a first-order signed volume constraint. Paths are inferred on v4 topology. The cubic guide is a display interpolation. It does not guarantee curvature continuity of the deformed surface.
+
+# Studio 14.26
+
+Generate registry.json beside each licensed YA14.bin with Python, NumPy and SciPy using registry.py metadata.json gnm_head.npz [packed_to_original.npy]. Only matching v4 topology is supported. Source indices come from the local GLR task metadata. Regions and protective zones are inferred. Control eligibility is independent of observation visibility. Ctrl-click or box select, drag, mirror, normal, lock and add custom surface points. Projects retain custom attachments and pins.
+
+coverage.py APP FIT_NPZ GLR_FOLDER OUTPUT_CSV tests visibility by triangle depth in six calibrated cameras. Sigma is prediction uncertainty. compare.py APP FIT_NPZ compares precomputed local patches with unit vertical motion, fixed rim and no graph setup included in timings.
+# Studio 14.25
+
+Use a fresh MSVC C++20 / Qt 6.10.3 build as in v19/studio. The v24 local asset schema is unchanged.
+
+Alt + left drag orbits from the viewport over handles, photo alignment and sculpt strokes. Middle drag pans. Wheel zooms the camera. Shift + wheel scales the reference during alignment. Lock view captures the current camera on the next navigation gesture. Return, Esc or Ctrl+0 restores it. Ctrl+1 through Ctrl+6 select front, back, left, right, top, bottom. F opens the clean clay view.
+
+Run --test on a writable test copy and --test --bench --candidate with optional --protect for a local candidate. A 1920 by 1080 primary target is measured for 180 frame swap notifications after 20 warmup frames. intervals.csv contains elapsed times between notifications in the editor thread. This benchmark changes expression and view. It does not measure display latency.
+
+Design study only: https://github.com/azakhary/humanoit/tree/7c9c8984a696cb7cc65d9bc0a5bf421b79cc6da4/src/precision . The reference pairs semantic points, samples mirror locations and protects anatomical borders during smoothing. No implementation, indices or third-party assets have been imported.
