@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASR Studio　/　眼区定位复核</title>
+<style>
+*{box-sizing:border-box}body{background:#10141c;color:#e7edf9;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;margin:auto;max-width:1730px}header,nav,aside,section{padding:16px 24px}header{display:flex;align-items:center;gap:22px;border-bottom:1px solid #313745;color:#aebbd2}
+h1{font-size:20px;color:#eff4fe;margin:0}em{font:600 14px "Segoe UI";margin-left:auto;color:#95baf9}main{display:grid;grid-template-columns:minmax(0,1fr) 345px}
+nav{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:0}button,a{color:#bbd0f8;background:#202835;cursor:pointer;padding:8px 14px;border:1px solid #384559;border-radius:8px;font:inherit;text-decoration:none;display:inline-block;margin:0 4px 6px 0}button[aria-pressed=true]{color:white;background:#344d7b;border-color:#719be1}
+button:hover,a:hover{background:#2b3b58}section{min-width:0}small,p{color:#aebed4}p{margin:10px 0 18px}h2{margin:0 0 12px;font-size:17px}aside{background:#161c27;margin:16px 16px 16px 0;border-radius:16px}hr{border:0;border-bottom:1px solid #303847;margin:16px 0}
+#stage{background:radial-gradient(#434958,#202733);border-radius:14px;overflow:hidden;cursor:zoom-in;max-height:76vh;display:grid;place-items:center;position:relative}
+#plate{overflow:hidden;position:relative;width:100%;transform-origin:0 0}
+#svg{height:100%}#plate>*{width:100%;position:absolute;inset:0;pointer-events:none}
+#metrics{display:grid;grid-template-columns:auto auto;gap:6px}b{text-align:right;color:#b5d0fe;font-variant-numeric:tabular-nums}
+input{accent-color:#8ab6ff;cursor:pointer}input[type=range]{width:100%}label{display:block;margin:8px 0}
+#status{color:#ffb4a3}.mini{font-size:13px}output{float:right}strong{color:#ffcd79}
+@media(max-width:880px){main{display:block}aside{margin:0 18px}header{flex-wrap:wrap;gap:4px}h1{width:100%}section,nav,header{padding:12px}#stage{max-height:none}}
+</style>
+<header><h1>ASR Studio　/　眼球空间定位</h1>V14.46 冻结白模　·　V09B 对照<em>ADH　14.49</em></header>
+<nav id="pages"></nav>
+<main><section>
+<div id="angles"></div>
+<div id="stage"><div id="plate"><img id="photo" alt="V09B 原图"><img id="layer" alt="白模投影"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+<div id="status"></div>
+<p class="mini">单击图像局部放大，再次单击复原。按住空格查看原图。第 01 页保留原图顶部 300 像素。</p>
+</section>
+<aside><h2>机位对照</h2><div id="modes"></div>
+<label>白模不透明度 <output id="alpha"></output><input id="opacity" type="range" min="0" max="100" value="55"></label>
+<label id="guideBox"><input type="checkbox" id="guide" checked> 显示参考图测量线</label>
+<p class="mini" id="legend">橙色为眼前缘亮度变化，蓝色为鼻尖到下巴的轮廓采样。两者来自参考图。</p>
+<hr><div id="metrics"></div>
+<p class="mini" id="help"></p>
+<hr><h2>实测剖面 · 模型毫米</h2>
+<a href="compare.png">封图</a><a href="metricL.png">左眼</a><a href="metricR.png">右眼</a>
+<p class="mini">工程图左右按角色自身区分。毫米由 GNM 模型还原，仅用于三维模型。</p>
+<a class="mini" href="metric.csv">尺寸</a><a class="mini" href="profile.csv">机位</a><a class="mini" href="transfer.csv">留出</a><a class="mini" href="clearance.csv">间隙</a>
+</aside></main>
+<script src="layers.js"></script><script>
+const $=id=>document.getElementById(id)
+let page='01',key='01_02',mode=1,holding=false,zoom=false
+function controls(el,choices,current,handler){
+ $(el).replaceChildren()
+ for(let [value,name] of choices){
+  let b=document.createElement('button');b.textContent=name
+  b.setAttribute('aria-pressed',String(value===current))
+  b.onclick=()=>handler(value);$(el).append(b)
+ }
+}
+function opacity(){
+ $('layer').style.opacity=holding?0:$('opacity').value/100
+ $('alpha').value=$('opacity').value+'%'
+ $('svg').style.display=!holding&&$('guide').checked?'block':'none'
+}
+function reset(){zoom=false;$('plate').style.transform='';$('stage').style.cursor='zoom-in'}
+function display(){
+ const r=data[key],cam=r.planes[mode],side=Boolean(r.eye)
+ reset()
+ controls('pages',[['01','01　封图'],['02','02　有发'],['07','07　无发']],page,v=>{page=v;key=v+(v==='01'?'_02':'_04');display()})
+ let labels=page==='01'?{'01':'正面','02':'朝左侧面'}:{'01':'左斜','02':'正面','03':'右斜','04':'朝左侧面','06':'朝右侧面'}
+ controls('angles',Object.keys(data).filter(k=>k.startsWith(page+'_')).sort().map(k=>[k,labels[k.slice(-2)]]),key,v=>{key=v;display()})
+ controls('modes',[[0,'原机位'],[1,'重标定']],mode,v=>{mode=v;display()})
+ $('status').textContent=''
+ $('plate').style.aspectRatio=r.width+'/'+r.height
+ $('plate').style.maxWidth=(76*r.width/r.height)+'vh'
+ $('photo').src=r.src;$('layer').src=key+'_'+cam.key+'.png'
+ $('svg').setAttribute('viewBox','0 0 '+r.width+' '+r.height)
+ $('guideBox').hidden=!side;$('guideBox').style.display=side?'block':'none'
+ $('legend').hidden=!side
+ const poly=(points,color,w)=>'<polyline fill="none" stroke="'+color+'" stroke-width="'+w+'" points="'+points.map(p=>p.map(x=>x+.5).join(',')).join(' ')+'"/>'
+ $('svg').innerHTML=side?poly(r.profile,'#4da2ff',1.2)+poly(r.eye,'#ff943e',1.6):''
+ let fields=[['水平转角',cam.yaw.toFixed(2)+'°']]
+ if(side)fields.push(['非眼留点均差',cam.face.toFixed(2)+' px'],['轮廓留行均差',cam.outline.toFixed(2)+' px'],['眼前缘投影',Math.abs(cam.edge).toFixed(2)+' px '+(cam.edge<0?'偏后':'偏前')])
+ $('metrics').innerHTML=fields.map(([a,b])=>'<span>'+a+'</span><b>'+b+'</b>').join('')
+ $('help').textContent=(side?'采用非眼部特征和下脸轮廓重标定。前缘为五条扫描线的中位差，受遮挡、角度及图像亮度影响。':'重标定仅使用非眼部特征。')+' 两个机位展示同一网格。'+(key==='02_06'?' 头发遮住耳朵，该视角稳定性较低。':'')
+ opacity()
+}
+for(let id of ['photo','layer'])$(id).onerror=()=>{$('status').textContent='未能读取本地资源，请检查 V09B 与研究目录的相对位置。'}
+$('opacity').oninput=$('guide').onchange=opacity
+$('stage').onclick=e=>{
+ if(zoom)return reset()
+ const rect=$('plate').getBoundingClientRect()
+ const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height
+ if(Math.min(x,y,1-x,1-y)<0)return
+ const pan=t=>100*Math.max(-3,Math.min(0,.5-4*t))
+ $('plate').style.transform='translate('+pan(x)+'%,'+pan(y)+'%) scale(4)'
+ zoom=true;$('stage').style.cursor='zoom-out'
+}
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();holding=true;opacity()}})
+document.addEventListener('keyup',e=>{if(e.code==='Space'){holding=false;opacity()}})
+window.onblur=()=>{holding=false;opacity()}
+display()
+</script></html>
