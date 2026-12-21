@@ -1,0 +1,5 @@
+# V14.56 | Frontal closure study
+
+Run arc.py and exposure.py with the v49 environment and arguments app mapping source calibration font assets dense references output. Use a fresh sibling of local v55. Run Blender factory background with auto-execution disabled for audit.py, clearance.py and export_shape.py separately, passing output after --.
+
+The measurement is vertical residual relative to an endpoint chord, in fractions of eye width. The image proxy is the darkest smoothed row in manually chosen windows. The mesh proxy is the anterior margin in frontal orthographic projection. Cropping, pose and lashes can affect the results. The second image is a development cross-check viewed during tuning, not a blind holdout. The common amplitude is estimated on the first image then damped by 0.65. This trial preserves the paired margin vectors but moves the lining. Clearance measures unsigned vertex-to-globe distances, not tear film thickness. Compare incremental edge ratios to v55 only. Reject for integration until the gap regression and corner folds are resolved.
