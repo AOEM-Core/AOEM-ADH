@@ -1,0 +1,49 @@
+"""Blender background verification. Pass reference and candidate app paths after --."""
+import numpy as np,sys
+from mathutils.bvhtree import BVHTree
+from pathlib import Path
+src,root=map(Path,sys.argv[sys.argv.index('--')+1:])
+mask=np.fromfile(root/'regions.bin','u1')[32:]
+raw=(root/'YA14.bin').read_bytes()
+n,m=map(int,np.frombuffer(raw,'<i4',2))
+assert n==len(mask)
+faces=np.frombuffer(raw,'<i4',4*m,16).reshape(-1,4)[:,[0,1,2,0,2,3]].reshape(-1,3)
+f=faces[(mask[faces]&1).all(1)]
+def pairs(v):
+ t=BVHTree.FromPolygons(v.tolist(),f.tolist(),all_triangles=True)
+ return [(i,j) for i,j in t.overlap(t) if i<j and set(f[i]).isdisjoint(f[j])]
+def read(p):
+ return np.fromfile(p/'contacts.raw','<f4').reshape(26,2,n,3)
+a,b=read(src),read(root)
+assert np.array_equal(a[:,0],b[:,0]) and np.isfinite(b).all()
+print('neutral',np.max(abs(a[0]-b[0])))
+def normals(v):
+ p,q,r=v[f].transpose(1,0,2)
+ return np.cross(q-p,r-p)
+for name,seq in [('before',a[:,1]),('after',b[:,1])]:
+ hits=[len(pairs(v)) for v in seq]
+ print(name,sum(hits[:24]),hits[24:],[(i,h) for i,h in enumerate(hits[:24]) if h])
+D=np.linalg.norm(a[:,1]-b[:,1],axis=2)
+print('peak movement',D.max(),'total shifted',np.count_nonzero(D))
+print('reversed normals',sum(np.sum((normals(v)*normals(w)).sum(1)<=0) for v,w in zip(a[:,1],b[:,1])))
+tongueData=(root/'tongue.bin').read_bytes()
+import hashlib
+assert hashlib.sha256(raw).digest()==tongueData[:32]
+lingual=np.frombuffer(tongueData,'u1',offset=32)>0
+def tree(v,bit):
+ return BVHTree.FromPolygons(v.tolist(),faces[(lingual[faces] if bit==256 else (mask[faces]&bit)>0).all(1)].tolist(),all_triangles=True)
+def inside(v):
+ skin,eyes,dent,gums,tongue=[tree(v,i) for i in (1,6,32,64,256)]
+ return np.array([len(x.overlap(y)) for x,y in [(skin,eyes),(skin,dent),(skin,gums),(skin,tongue),(dent,tongue),(gums,tongue)]])
+for seq in [a[:,1],b[:,1]]:
+ hits=np.array([inside(v) for v in seq])
+ print('internal skin/eye skin/teeth skin/gums skin/tongue teeth/tongue gums/tongue',hits[0],hits[:24].sum(0),hits[24:].sum(0))
+if (root/'sweep.raw').exists():
+ seq=np.fromfile(root/'sweep.raw','<f4').reshape(24,11,n,3)
+ assert np.isfinite(seq).all()
+ print('endpoint',np.max(abs(seq[:,0]-b[:24,1])),np.max(abs(seq[:,-1]-np.roll(b[:24,1],-1,axis=0))))
+ hits=np.array([[len(pairs(v)) for v in row] for row in seq])
+ print('sweep',hits.sum(),hits.max(),np.count_nonzero(hits))
+ for k in range(24):
+    if hits[k].sum():print(k,hits[k])
+ print('peak step',np.linalg.norm(np.diff(seq,axis=1),axis=3).max())
