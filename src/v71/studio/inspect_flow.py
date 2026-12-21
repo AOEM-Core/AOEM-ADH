@@ -1,0 +1,106 @@
+from pathlib import Path
+import sys,numpy as np
+from PIL import Image,ImageDraw,ImageFont
+def matrix(yaw,pitch,roll):
+    c=np.cos(np.radians(yaw));s=np.sin(np.radians(yaw))
+    return np.array([[c,0,s],[0,1,0],[-s,0,c]])
+def project(a,c):
+    yaw,pitch,k,tx,ty=c
+    return a@matrix(yaw,pitch,0).T*[k,-k,1]+[tx,ty,0]
+
+def clay(a,tri,yaw,view=None):
+    size=W
+    R=matrix(yaw if yaw!=999 else 0,0,0)
+    p=project(a,[yaw,*view[1:]])
+    pts=p[tri]
+    lo=np.maximum(np.ceil(pts[:,:,:2].min(1)),0).astype(int)
+    hi=np.minimum(np.floor(pts[:,:,:2].max(1)),size-1).astype(int)
+    hi[:,1]=np.minimum(hi[:,1],H-1)
+    dx,dy=np.maximum(0,hi+1-lo).T
+    count=dx*dy
+    idx=np.repeat(np.arange(len(count)),count)
+    j=np.arange(len(idx))-np.repeat(count.cumsum()-count,count)
+    x=lo[idx,0]+j%dx[idx]
+    y=lo[idx,1]+j//dx[idx]
+    b,c,d=pts.transpose(1,0,2)
+    e,h=c-b,d-b
+    det=e[:,0]*h[:,1]-e[:,1]*h[:,0]
+    det[abs(det)<1e-10]=np.nan
+    X,Y=x-b[idx,0],y-b[idx,1]
+    u=(X*h[idx,1]-Y*h[idx,0])/det[idx]
+    t=(Y*e[idx,0]-X*e[idx,1])/det[idx]
+    z=b[idx,2]+u*e[idx,2]+t*h[idx,2]
+    good=(u>=0)&(t>=0)&(u+t<=1)
+    depth=np.full((H,W),-np.inf)
+    np.maximum.at(depth,(y[good],x[good]),z[good])
+    take=good&(depth[y,x]==z)
+    global zbuf
+    zbuf=depth
+    def unit(a):return a/np.maximum(np.linalg.norm(a,axis=1,keepdims=True),1.e-9)
+    norm=np.zeros_like(a)
+    P=a[tri]@R.T
+    fn=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0])
+    np.add.at(norm,tri.ravel(),np.repeat(fn,3,axis=0))
+    A,B,C=unit(norm)[tri[idx[take]]].transpose(1,0,2)
+    normals=unit(A+(B-A)*u[take,None]+(C-A)*t[take,None])
+    normals*=np.where(normals[:,2:]<0,-1,1)
+    val=np.clip(163+83*(normals@[-.35,.58,.73]),65,248)
+    im=np.full((H,W,3),[216,216,236],dtype='uint8')
+    im[y[take],x[take]]=val[:,None]
+    return Image.fromarray(im)
+
+
+source,trial,out,font=map(Path,sys.argv[1:5])
+base=np.load(source)
+new=np.load(trial)
+charts=new['charts']
+Q=new['q']
+T=np.vstack([Q[:,[0,1,2]],Q[:,[0,2,3]],new['extra']])
+def view(data,yaw,center,rate,W0,H0,mode=True):
+    global W,H
+    W,H=W0*2,H0*2
+    m=data['world_mm']-center
+    cam=[yaw,0,rate*2,W/2,H/2]
+    im=clay(m,T,yaw,cam)
+    p=project(m,cam)
+    d=ImageDraw.Draw(im)
+    def lines(edges,color,width):
+        A=p[edges[:,0]];B=p[edges[:,1]]
+        keep=(np.maximum(A,B)[:,:2]>0).all(1)&(np.minimum(A,B)[:,:2]<[W,H]).all(1)
+        t=np.linspace(A[keep],B[keep],12,axis=1)
+        h,j=np.rint(t[:,:,:2]).astype(int).transpose(2,0,1)
+        visible=(h>=0)&(j>=0)&(h<W)&(j<H)&(t[:,:,2]>=zbuf[j.clip(0,H-1),h.clip(0,W-1)]-.10)
+        for i in np.where(visible.any(1))[0]:
+            lo=np.argmax(visible[i]);hi=11-np.argmax(visible[i,::-1])
+            if hi>lo:d.line([tuple(t[i,lo,:2]),tuple(t[i,hi,:2])],fill=color,width=width)
+    if mode:
+        lines(data['cage'],'#535867',2 if rate>8 else 1)
+        for mesh in charts:
+            for r in (0,4,8):
+                row=mesh[r,16:58]
+                lines(np.stack([row[:-1],row[1:]],1),'#00838a' if r==0 else '#e58136',4 if rate>8 else 2)
+    return im.resize((W0,H0),Image.Resampling.LANCZOS)
+
+def compare():
+    result=Image.new('RGB',(1500,870),'#141f30')
+    d=ImageDraw.Draw(result)
+    for i,(data,label) in enumerate([(base,'V13    /    WrapHead2'),(new,'V14.71    /    Upper lid')]):
+        y=435*i
+        d.text((22,y+12),label,font=ImageFont.truetype(str(font),22),fill='white')
+        d.text((1472,y+14),'FRONT      /      45°',font=ImageFont.truetype(str(font),18),fill='#bed0eb',anchor='rt')
+        result.paste(view(data,0,[27,1.6,82],12.8,750,375),(0,y+52))
+        result.paste(view(data,-45,[27,1.6,82],12.8,748,375),(752,y+52))
+    result.save(out/'eyes.png')
+    pair=Image.new('RGB',(1500,852),'#141f30')
+    d=ImageDraw.Draw(pair)
+    for i,(data,label) in enumerate([(base,'V13   /   WrapHead2'),(new,'V14.71   /   WrapHead2')]):
+        y=i*426
+        d.text((24,y+11),label,font=ImageFont.truetype(str(font),23),fill='#e5f0ff')
+        pair.paste(view(data,0,[0,2.7,82],14,1500,368),(0,y+50))
+    pair.save(out/'pair.png')
+    board=Image.new('RGB',(1536,1024))
+    center=new['tip']-new['mm']*(new['origin']+[0,3/1.04,109])
+    for i,yaw in enumerate([-45,0,45,-90,180,90]):
+        board.paste(view(new,yaw,center,1.04/new['mm'],512,512),(512*(i%3),512*(i//3)))
+    board.save(out/'six.png')
+compare()
