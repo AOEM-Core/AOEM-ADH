@@ -1,0 +1,12 @@
+#version 440
+layout(location=0) in vec3 n;
+layout(location=1) in vec4 flags;
+layout(location=0) out vec4 frag;
+void main(){
+ if(flags.y>0.5 && flags.x<0)discard;
+ vec3 N=normalize(n);
+ float l=0.29+0.66*max(dot(N,normalize(vec3(-.45,.72,1.))),0.)+.16*max(dot(N,normalize(vec3(.9,.2,.3))),0.);
+ l+=.07*pow(1.-abs(N.z),3.);
+ vec3 color=mix(vec3(.98,.988,1.)*l,vec3(.13,.19,.22),flags.z);
+ frag=vec4(color*flags.w,flags.w);
+}
