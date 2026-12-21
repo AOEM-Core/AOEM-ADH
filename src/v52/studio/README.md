@@ -1,0 +1,5 @@
+# V14.52 | Closed profile diagnostics
+
+Offline studies only. Preserve the native blink and historical assets. With the v49 board environment run triptych.py, probe.py, study_b.py, study_c.py and shell.py in that order with arguments app mapping source calibration font assets dense references output. Output must be a fresh sibling of the v50 and v51 local studies. Review HTML points to local references and stays private. Blender factory background with autoexec disabled can run shell_copy.py -- output to create and verify a five-state study. export_shape.py audits the rejected A experiment and check.py measures C. B can be checked using the latter with shapeB.npz instead of shapeC.npz.
+
+A, B and C are rejected surface probes. Do not integrate. The independent central shell samples actual eye triangles via sagittal polar rays and uses existing lid margin directions. Its thickness and stand-off are provisional packed units, not anatomical measurements. It is not a tissue solver. Sampled closure changes patch extent without conserving material volume. No canthus attachment, muscle layer, production driver, or certification of lid-to-lid contact.
