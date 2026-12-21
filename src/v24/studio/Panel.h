@@ -11,6 +11,14 @@ class Panel: public QObject{
  Q_PROPERTY(QStringList keys READ keys NOTIFY changed)
  Q_PROPERTY(QVariantList stamps READ stamps NOTIFY changed)
  int version=0,fr=0;
+ Doc displayed;
+ bool showingRef=false;
+ bool newShape()const{
+  return !version||compare!=showingRef||!doc.offsets.isSharedWith(displayed.offsets)||
+   !doc.detail.isSharedWith(displayed.detail)||doc.mix!=displayed.mix||doc.guard!=displayed.guard||
+   !std::equal(doc.a.begin(),doc.a.begin()+12,displayed.a.begin())||
+   !std::equal(doc.a.begin()+159,doc.a.end(),displayed.a.begin()+159);
+ }
  struct Entry{Doc d;int frame;QString name;QString layout;Camera view;};
  int brushSeed=-1,tool=0;
  bool painted=false;
@@ -29,7 +37,11 @@ public:
  QStringList channels()const{return rig?rig->channels:QStringList{};}
  QStringList keys()const{return rig?rig->keys:QStringList{};}
  QVariantList stamps()const{QVariantList a;for(int f:doc.frames.keys())a<<f;return a;}
- void sync(){version++;emit changed();}
+ void sync(){
+  bool update=newShape();
+  if(update){displayed=doc;showingRef=compare;}
+  version++;emit changed();if(update)emit identityChanged();
+ }
  Pose current()const{return compare?reference:doc.a;}
  Q_INVOKABLE bool open(QUrl directory);
  QString layout;
@@ -85,7 +97,7 @@ public:
  Q_INVOKABLE void pointDown(int i,float w,float h);
  Q_INVOKABLE bool pointUp(float w,float h,bool keyframe,bool cancel);
  Q_INVOKABLE void drag(int index,float x,float y,float scale);
-signals:void changed();void saving();void restoring(QString state);void historyChanged();
+signals:void identityChanged();void changed();void saving();void restoring(QString state);void historyChanged();
 };
 class Viewport:public QQuickRhiItem{
  Q_OBJECT

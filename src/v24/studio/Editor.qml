@@ -36,6 +36,8 @@ Item {
    }
   }
  }
+ property int previewRevision:0
+ Timer{id:previewUpdate;interval:145;onTriggered:previewRevision++}
  property bool heat:false
  property bool fitAvailable:false
  property bool handles: true
@@ -131,7 +133,7 @@ Item {
     Rectangle{
      id:card;objectName:"pose"+index;required property int index;property int pose:page*12+index
      width:76;height:84;radius:9;color:"#363944";clip:true
-     HeadView{anchors.fill:parent;anchors.margins:2;model:session;preview:card.pose;transfer:migrated;revision:session.revision}
+     HeadView{anchors.fill:parent;anchors.margins:2;model:session;preview:card.pose;transfer:migrated;revision:previewRevision}
      Rectangle{anchors.fill:parent;radius:9;gradient:Gradient{GradientStop{position:.55;color:"transparent"}GradientStop{position:1;color:"#e4090b11"}}}
      Txt{anchors.horizontalCenter:parent.horizontalCenter;anchors.bottom:parent.bottom;anchors.bottomMargin:4;text:tags[card.pose];font.pixelSize:13;font.bold:true}
      Rectangle{anchors.fill:parent;color:"transparent";border.width:selected===card.pose?2:1;border.color:selected===card.pose||choose.containsMouse?accent:"#464853";radius:9}
@@ -497,6 +499,7 @@ Item {
  Connections{target:session
   function onSaving(){session.capture(snap())}
   function onRestoring(state){recall(state)}
+  function onIdentityChanged(){previewUpdate.restart()}
   function onHistoryChanged(){records=session.history();position=session.cursor();if(!testing)recovery.restart()}
  }
  FileDialog{id:loadPhotos;title:t("Import references","导入参考图");fileMode:FileDialog.OpenFiles;nameFilters:[t("Images","图片")+" (*.png *.jpg *.jpeg *.bmp *.webp)"];onAccepted:addImages(selectedFiles)}

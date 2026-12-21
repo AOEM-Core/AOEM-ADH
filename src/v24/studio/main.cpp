@@ -14,12 +14,17 @@ int main(int argc,char** argv){
  auto args=app.arguments();
  if(args.contains("--contacts")){
   EditorRig model;if(!model.load(dir)||model.regions.size()!=Rig::N)return 2;
+  Doc input;
+  if(args.contains("--candidate")){
+   if(!parse(EditorRig::file(dir+"/Characters/candidate.ya14"),input)||input.general!=model.general)return 5;
+  }else input.a[183]=model.general?0:1;
+  auto edits=input.combined();
   QFile f(dir+"/contacts.raw");if(!f.open(QIODevice::WriteOnly|QIODevice::Truncate))return 3;
   for(int j=0;j<26;j++){
-   Pose a{};a[183]=model.general?0:1;Rig::preset(a,j<24?j:j==24?1:13,false);
+   Pose a=input.a;Rig::preset(a,j<24?j:j==24?1:13,false);
    if(j==24)a[153]=a[155]=-.65f;
    if(j==25)a[27]=.5f;
-   auto raw=model.eval(a),clean=model.surface(a,{}, {},nullptr,true);
+   auto raw=model.surface(a,edits),clean=model.surface(a,edits,{},nullptr,true);
    for(auto& v:{raw,clean})if(f.write((char*)v.data(),Rig::N*12)!=Rig::N*12)return 4;
   }
   return 0;
@@ -32,7 +37,7 @@ int main(int argc,char** argv){
  engine.load(QUrl(embed?"qrc:/shell/Embed.qml":"qrc:/shell/Main.qml"));if(engine.rootObjects().isEmpty())return 2;
  auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());if(!window)return 3;
  bool bench=args.contains("--bench");
- if(args.contains("--review")||args.contains("--candidate")){
+ if(!bench&&(args.contains("--review")||args.contains("--candidate"))){
   auto panel=window->findChild<Panel*>();auto root=window->findChild<QQuickItem*>("asrEditor");
   if(!panel||!root||!panel->hasFit())return 14;
   panel->fitCandidate();if(panel->doc.offsets.empty())return 15;
@@ -54,6 +59,12 @@ int main(int argc,char** argv){
   }
  }else if(bench){
   auto panel=window->findChild<Panel*>();auto view=window->findChild<Viewport*>("primary");
+  if(args.contains("--candidate")){
+   if(!panel||!panel->hasFit())return 18;
+   panel->fitCandidate();if(panel->doc.offsets.empty())return 19;
+   if(args.contains("--protect"))panel->toggleGuard();
+   qInfo()<<"edits"<<panel->doc.offsets.size()<<"guard"<<panel->guarded();
+  }
   window->resize(2540,1256);auto tick=new QElapsedTimer;auto frames=new int(0);
   QObject::connect(window,&QQuickWindow::frameSwapped,window,[=]{
    int i=++*frames;if(i==20)tick->start();

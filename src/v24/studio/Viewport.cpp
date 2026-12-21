@@ -8,7 +8,7 @@ class Renderer:public QQuickRhiItemRenderer{
  void synchronize(QQuickRhiItem* q)override{
   auto item=static_cast<Viewport*>(q);if(!item->panel)return;
   auto m=item->panel;rig=m->rig;camera=m->cam;offsets=m->currentOffsets();guard=m->guarded();a=m->current();style=item->style;
-  if(item->preset>=0&&item->preset<24){camera={0,0,1.14f,0,41};Rig::preset(a,item->preset,item->transfer);}
+  if(item->preset>=0&&item->preset<24){camera={0,0,1.14f,0,41};a[156]=a[157]=a[158]=0;Rig::preset(a,item->preset,item->transfer);}
  }
  void initialize(QRhiCommandBuffer*)override{
   if(fill&&fill->rhi()==rhi())return;
