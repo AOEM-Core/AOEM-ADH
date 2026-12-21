@@ -1,0 +1,15 @@
+# Studio 14.44
+
+Use --review --orbital on an isolated candidate to capture the frontal, oblique, profile and tilted clay views. Add --protect --blink for closed lids. This writes six clay images in the executable directory. Keep old, new and shut captures in separate folders.
+
+The brow_fit.py arguments are OLD_STUDIO COVERAGE_CSV NEW_APP STRENGTH. Use a matching local mesh and a separate new folder with Characters. The four side and oblique cameras use a median eye alignment per view. Robust least squares estimates a bilateral medial depth field with an edge displacement gradient cap of 0.16. This is a heuristic for this topology. Brow observations include hair and soft tissue and cannot establish skull geometry. Old and new documents share the same format.
+
+Run lid_slice.py NEW_APP OUTPUT/slices.json after the guarded sweep. Run brow_board.py OLD_STUDIO OUTPUT COVERAGE_CSV PHOTO_DIR with OUTPUT/studio containing old, new, shut and app. The hand annotations are tied to the original camera and study subject. Recheck them when changing assets. Keep the board local as it references local files.
+
+Build with Qt 6.10.3 and MSVC C++20. Use a clean build after header changes. Supply licensed local assets matching the previous version. No model, private annotations or reference images are included.
+
+Launch with --candidate --protect --lip-edit and the matching 03_04 catalog entry to open the mouth study. G cycles combined, reference, baseline and off. Blue and orange guides are fixed annotations. In combined mode purple shows the evaluated mesh. Each of 121 vertical planes samples the midpoint at minimum vertical separation over a common depth interval. Red indicates negative clearance. Disconnected spans and openings wider than two model units are omitted. At oblique angles only the near half remains past 15 degrees, within about 55 degrees yaw and 30 degrees pitch. The line is a diagnostic, with no general occlusion guarantee. Use camera rotation with neutral head pose.
+
+Corners controls a shared bilateral slope. This identity parameter is saved separately from animated channels and offsets. Older documents default to zero. Use this version to reopen edits. With protection active the field follows corrected local positions and fades with maximum lip travel from one to eight model units. The slider allows experimental values beyond those tested. Even a neutral fit can intersect during animation. Run --candidate --protect --guide-review --lips for section, pose, serialization and undo checks.
+
+Run lip_fit.py OLD_STUDIO NEW_APP 1 with the previous app/fit.npz and an aligned frontal seam annotation. Fit a least squares slope over the outer stations with 55 percent damping selected from motion trials. Run lip_verify.py OLD_APP NEW_APP on exported candidate.obj meshes for 416 interleaved probes. The annotation is shared. Check independent views separately. Run --contacts --candidate --sweep and use Blender check_contacts.py on both folders before considering a candidate. The static board also needs fit.npz and regions.bin alongside lipOld captures.
