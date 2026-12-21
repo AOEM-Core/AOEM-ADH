@@ -1,0 +1,128 @@
+#pragma once
+#include "Core.h"
+#include "Oral.h"
+#include <QtCore>
+#include <atomic>
+#include <memory>
+using Shape=QMap<int,V>;
+inline float dot3(V a,V b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
+inline V orient(V d,const Pose& a,const Camera& cam){
+ V v=Spin(a[156]*60,a[157]*38)(d,{});
+ float r=radians(a[158]*30),c=cosf(r),s=sinf(r);
+ return Spin(cam.yaw,cam.pitch)({c*v.X-s*v.Y,s*v.X+c*v.Y,v.Z},{});
+}
+inline V inverseView(V v,const Pose& a,const Camera& cam){
+ return {dot3(v,orient({1,0,0},a,cam)),dot3(v,orient({0,1,0},a,cam)),dot3(v,orient({0,0,1},a,cam))};
+}
+struct Vertex{V p,n;float x,cut,wire,alpha;};
+struct EditorRig: Rig {
+ QStringList channels,keys;bool general=false;
+ std::vector<std::vector<int>> edges;
+ QByteArray regions,zones;
+ OralSurface oral;
+ QMap<QString,QJsonObject> anchors;
+ QVector<int> mirror;
+ QJsonArray graph;
+ // GUI overlays and the render thread can request identical geometry.
+ // Keep only an immutable copy of the last local input and its correction.
+ struct ContactFrame{std::vector<V> raw,change;float blink=0;};
+ mutable std::atomic<std::shared_ptr<const ContactFrame>> cached;
+ void closeLids(std::vector<V>& v,float strength)const;
+ void protect(std::vector<V>& v)const;
+ std::vector<V> surface(const Pose& a,const Shape& offsets,const Camera& cam={},std::vector<V>* joints=nullptr,bool guard=false)const{
+  auto v=eval(a,cam,joints);
+  for(auto i=offsets.begin();i!=offsets.end();++i)v[i.key()]+=orient(i.value(),a,cam);
+  if(guard&&regions.size()==N){
+   Pose local=a;local[156]=local[157]=local[158]=0;
+   auto raw=eval(local);
+   for(auto i=offsets.begin();i!=offsets.end();++i)raw[i.key()]+=i.value();
+   auto hit=cached.load();
+   float blink=general?0.f:std::clamp(a[12]+a[22],0.f,1.f);
+   if(!hit||hit->blink!=blink||std::memcmp(raw.data(),hit->raw.data(),N*sizeof(V))!=0){
+    auto frame=std::make_shared<ContactFrame>();frame->raw=raw;frame->change=std::move(raw);
+    protect(frame->change);
+    frame->blink=blink;
+    if(blink>0)closeLids(frame->change,blink);
+    for(int i=0;i<N;i++)frame->change[i]-=frame->raw[i];
+    hit=frame;cached.store(hit);
+   }
+   for(int i=0;i<N;i++)v[i]+=orient(hit->change[i],a,cam);
+  }
+  return v;
+ }
+ static QByteArray file(QString name){QFile f(name);if(!f.open(QIODevice::ReadOnly))return {};return f.readAll();}
+ bool load(QString dir){
+  cached.store(nullptr);
+  auto data=file(dir+"/YA14.bin");auto digest=QCryptographicHash::hash(data,QCryptographicHash::Sha256).toHex();general=digest==publicHash;if((!general&&digest!=hash)||!Rig::read(data.constData(),data.size()))return false;
+  for(int i=0;i<M*4;i+=4){for(int j:{0,1,2,0,2,3})tris.push_back(quint32(quads[i+j]));for(int j:{0,1,2,3}){lines.push_back(quint32(quads[i+j]));lines.push_back(quint32(quads[i+(j+1)%4]));}}
+  auto map=file(dir+"/regions.bin");if(map.size()==N+32&&map.left(32).toHex()==digest)regions=map.mid(32);
+  auto tongue=file(dir+"/tongue.bin");
+  if(tongue.size()==N+32&&tongue.left(32).toHex()==digest)oral.init(*this,regions,tongue.mid(32));
+  else oral=OralSurface{};
+  auto registry=QJsonDocument::fromJson(file(dir+"/registry.json")).object();
+  if(registry["base"].toString()==QString::fromLatin1(digest)){
+   for(auto row:registry["points"].toArray()){
+    auto point=row.toObject();int t=point["triangle"].toInt(-1);
+    if(t>=0&&t<int(tris.size()/3)&&point["bary"].toArray().size()==3)anchors.insert(point["id"].toString(),point);
+   }
+   for(auto i:registry["zones"].toArray())zones.append(char(i.toInt()));
+   for(auto i:registry["mirror"].toArray())mirror<<i.toInt(-1);
+   graph=registry["graph"].toArray();
+  }
+  edges.resize(N);for(size_t i=0;i<lines.size();i+=2){int x=lines[i],y=lines[i+1];edges[x].push_back(y);edges[y].push_back(x);}
+  channels=QString::fromUtf8(file(dir+"/channels.txt")).trimmed().split('\n');keys=QString::fromUtf8(file(dir+"/keys.txt")).trimmed().split('\n');
+  return channels.size()==68&&keys.size()==49;
+ }
+};
+inline Pose motion(Pose p){
+ std::fill(p.begin(),p.begin()+12,0.f);
+ std::fill(p.begin()+159,p.end(),0.f);
+ return p;
+}
+struct Doc{
+ QJsonObject custom;
+ QSet<QString> pins;
+ bool guard=false;
+ Shape detail;
+ float mix=1;
+ Shape combined()const{
+  auto result=offsets;
+  if(mix>0)for(auto i=detail.begin();i!=detail.end();++i)result[i.key()]+=i.value()*mix;
+  return result;
+ }
+ Shape offsets;QSet<int> locks;bool general=false;Pose a{};QMap<int,Pose> frames;};
+inline QByteArray serialize(const Doc& d){
+ auto pack=[](const Pose& a){QJsonArray x;for(float v:a)x.append(double(v));return x;};
+ QJsonObject k;for(auto i=d.frames.begin();i!=d.frames.end();++i)k[QString::number(i.key())]=pack(i.value());
+ QJsonArray offsets,locks,detail;
+ for(auto i=d.detail.begin();i!=d.detail.end();++i){V v=i.value();detail.append(QJsonArray{i.key(),v.X,v.Y,v.Z});}
+ for(auto i=d.offsets.begin();i!=d.offsets.end();++i){V v=i.value();offsets.append(QJsonArray{i.key(),v.X,v.Y,v.Z});}
+ for(int i:d.locks)locks.append(i);
+ QJsonArray pins;for(auto& id:d.pins)pins.append(id);
+ return QJsonDocument(QJsonObject{{"Custom",d.custom},{"Pins",pins},{"Guard",d.guard},{"Detail",detail},{"Mix",d.mix},{"Offsets",offsets},{"Locks",locks},{"Base",d.general?Rig::publicHash:Rig::hash},{"Pose",pack(d.a)},{"Keys",k}}).toJson(QJsonDocument::Compact);
+}
+inline bool parse(const QByteArray& bytes,Doc& dest){
+ auto obj=QJsonDocument::fromJson(bytes).object();auto hash=obj["Base"].toString();
+ bool old=hash=="907702e90137fb6cd2bad83434c1429d31b8eb4d9911b6b7655c085b926aa04d";
+ bool previous=hash=="ab2928908bd80a5e98cff8b20701df5ba1bb7effebdaba88fd96e8caf6c30f6b";
+ if((!previous&&!old&&hash!=Rig::hash&&hash!=Rig::publicHash)||!obj["Keys"].isObject())return false;
+ auto unpack=[&](QJsonArray x,Pose& a){if(x.size()!=(old?110:previous?159:184))return false;for(int i=0;i<x.size();i++){auto t=x.at(i);if(!t.isDouble()||std::abs(t.toDouble())>1.00001)return false;a[old&&i>=103?i+49:i]=float(t.toDouble());}return true;};
+ Doc d;d.general=hash==Rig::publicHash;if(!unpack(obj["Pose"].toArray(),d.a))return false;
+ auto k=obj["Keys"].toObject();for(auto it=k.begin();it!=k.end();++it){int n=it.key().toInt();if(n<0||n>420||QString::number(n)!=it.key()||!unpack(it.value().toArray(),d.frames[n]))return false;}
+ d.guard=obj["Guard"].toBool();d.mix=float(obj["Mix"].toDouble(1));if(d.mix<0||d.mix>1)return false;
+ for(auto key:{"Offsets","Detail"})for(auto x:obj[key].toArray()){
+  auto a=x.toArray();int id=a.at(0).toInt(-1);if(a.size()!=4||id<0||id>=Rig::N)return false;
+  for(int j=1;j<4;j++)if(!a[j].isDouble()||std::abs(a[j].toDouble())>1000)return false;
+  (QString(key)=="Detail"?d.detail:d.offsets)[id]={float(a[1].toDouble()),float(a[2].toDouble()),float(a[3].toDouble())};
+ }
+ for(auto x:obj["Locks"].toArray()){int i=x.toInt(-1);if(i<0||i>=30)return false;d.locks.insert(i);}
+ d.custom=obj["Custom"].toObject();
+ for(auto it=d.custom.begin();it!=d.custom.end();++it){
+  auto p=it.value().toObject();auto w=p["bary"].toArray();int t=p["triangle"].toInt(-1);
+  if(!it.key().startsWith("user.")||it.key()!=p["id"].toString()||w.size()!=3||t<0||t>=Rig::M*2)return false;
+  double sum=0;for(auto a:w){if(!a.isDouble()||a.toDouble()<0||a.toDouble()>1)return false;sum+=a.toDouble();}
+  if(std::abs(sum-1)>1e-5)return false;
+ }
+ for(auto s:obj["Pins"].toArray())d.pins.insert(s.toString());
+ dest=d;return true;
+}
