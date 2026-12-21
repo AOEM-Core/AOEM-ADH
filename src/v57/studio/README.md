@@ -1,0 +1,5 @@
+# V14.57 | Depth correction on a frozen globe
+
+Use fresh output alongside v55 and v56. Run Blender factory background with autoexec disabled and transport.py -- app output. Then run arc.py and exposure.py using the v49 environment with arguments app mapping source calibration font assets dense references output. Run margin.py app output. Run Blender again for each of audit.py, surface.py and export_shape.py with -- output.
+
+Use the actual exterior triangles to restore posterior per-vertex distances from v55 while retaining v56 frontal coordinates. The depth-only nearest-distance update is limited near tangent regions. Paired motion is coupled near full closure, not during free travel. Additional anterior support trades increased contact span for a shallower crease. Neither reference distances nor this span are anatomical measurements. Surface audit uses all triangles with three lining indices, 15 samples per triangle and separate BVH intersection testing. Sample minima are not certified continuous clearance bounds. The study does not modify native assets.
