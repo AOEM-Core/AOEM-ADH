@@ -1,0 +1,5 @@
+# V14.67 local upper lid topology study
+
+Use the same private input arguments as the v66 static trial, with a fresh output folder in place of the last argument, next to the v66 folder. No original assets are distributed. Run margin.py, patch.py, validate.py and wire.py in that order. profile.npz is ONLY the intermediate posterior fit on the old connectivity. review.py and audit.py inspect this intermediate mesh. patch.npz is the final candidate. Use Blender in background with factory startup, autoexec disabled, Python exit code 1 and export.py followed by -- and the output folder. The exporter checks intersections against the original with Blender triangulation and reopens its saved file. Do not publish profile.npz as the new topology to a fixed-size live viewer.
+
+The quad patch replaces two 12-face strips with inset support rows. Cyan marks an existing lash-adjacent row, orange marks new edges. The medial corner and brow transition are unresolved. No expression or appearance approval is implied.
