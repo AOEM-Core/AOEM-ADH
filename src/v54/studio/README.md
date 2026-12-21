@@ -1,0 +1,5 @@
+# V14.54 | Coupled anterior lid profile study
+
+Use the v49 Python environment, running envelope.py app mapping source calibration font assets dense references output with output a fresh sibling of v50 and v51. Then motion.py app output. Run Blender factory background with autoexec disabled using audit.py and export_shape.py separately, passing output after --.
+
+This offline correction uses the v51 standard closure. The fixed posterior rows and the globe remain unchanged. The anterior upper and lower margins share displacement across the aperture. The depth-only quadratic solve bounds projected area and edge lengths simultaneously. A temporal Gaussian smooths the correction, followed by a second constrained projection. The 2.85 edge ratio and 0.45 oriented area floor are experimental stress limits, not biological tolerances. Contact width can change. The posterior lining does not simulate muscle, and the medial ends need separate verification. No native driver changes. Keep local data and outputs private.
